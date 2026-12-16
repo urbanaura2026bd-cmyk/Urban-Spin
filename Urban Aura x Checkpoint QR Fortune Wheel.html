@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Urban Aura × Checkpoint | Scan & Spin Fortune</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- QRCode.js for crisp client-side QR code generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Tone.js for synthesized wheel tick & win celebration audio -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <!-- Google Fonts: Inter & Orbitron -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Orbitron', 'sans-serif'],
+          },
+          colors: {
+            aura: {
+              gold: '#F59E0B',
+              amber: '#D97706',
+              light: '#FDE68A',
+            },
+            checkpoint: {
+              cyan: '#06B6D4',
+              violet: '#8B5CF6',
+              neon: '#22D3EE',
+            },
+            obsidian: '#070B14',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Custom ambient aesthetics & smooth animations */
+    body {
+      background-color: #070B14;
+      color: #F8FAFC;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .brand-gradient-text {
+      background: linear-gradient(135deg, #FDE68A 0%, #F59E0B 45%, #22D3EE 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .spin-btn-glow {
+      box-shadow: 0 0 25px rgba(245, 158, 11, 0.45), 0 0 50px rgba(6, 182, 212, 0.25);
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+    }
+
+    .spin-btn-glow:hover:not(:disabled) {
+      transform: translate(-50%, -50%) scale(1.07);
+      box-shadow: 0 0 35px rgba(245, 158, 11, 0.7), 0 0 65px rgba(6, 182, 212, 0.45);
+    }
+
+    .spin-btn-glow:active:not(:disabled) {
+      transform: translate(-50%, -50%) scale(0.95);
+    }
+
+    @keyframes pointerTick {
+      0% { transform: translateX(-50%) rotate(0deg); }
+      35% { transform: translateX(-50%) rotate(-24deg); }
+      100% { transform: translateX(-50%) rotate(0deg); }
+    }
+
+    .pointer-animate {
+      animation: pointerTick 0.14s ease-out;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .animate-float {
+      animation: floatSlow 3.5s ease-in-out infinite;
+    }
+
+    /* QR container styling so QRCode.js image/canvas scales cleanly */
+    #qrcode-target img,
+    #qrcode-target canvas {
+      margin: 0 auto;
+      border-radius: 0.75rem;
+      max-width: 100%;
+      height: auto !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between relative selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Ambient Background Glow Orbs -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+    <div class="absolute -top-32 -left-24 w-80 h-80 sm:w-[28rem] sm:h-[28rem] rounded-full bg-amber-500/15 blur-[110px]"></div>
+    <div class="absolute top-1/3 -right-28 w-80 h-80 sm:w-[30rem] sm:h-[30rem] rounded-full bg-cyan-500/15 blur-[120px]"></div>
+    <div class="absolute -bottom-32 left-1/4 w-96 h-96 rounded-full bg-violet-600/15 blur-[120px]"></div>
+  </div>
+
+  <!-- Confetti Canvas Overlay -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- Toast Notification Banner -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 opacity-0 pointer-events-none transition-all duration-300 translate-y-[-12px]">
+    <div class="glass-panel px-4 py-2.5 rounded-full border border-amber-400/40 shadow-xl flex items-center gap-2.5 text-sm font-medium text-white">
+      <span id="toast-icon" class="text-amber-400">✦</span>
+      <span id="toast-msg">Notification</span>
+    </div>
+  </div>
+
+  <!-- Header & Mode Switcher -->
+  <header class="relative z-10 w-full max-w-4xl mx-auto px-4 pt-5 pb-2">
+    <div class="glass-panel rounded-2xl p-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <!-- Dual Brand Lockup -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 via-amber-600 to-cyan-500 p-[1.5px] shadow-lg">
+          <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+            <svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-display font-extrabold tracking-wider text-sm sm:text-base text-amber-400">URBAN AURA</span>
+            <span class="text-slate-500 font-bold text-xs">×</span>
+            <span class="font-display font-extrabold tracking-wider text-sm sm:text-base text-cyan-400">CHECKPOINT</span>
+          </div>
+          <p class="text-[11px] text-slate-400 tracking-wide">Official QR Rewards &amp; Fortune Experience</p>
+        </div>
+      </div>
+
+      <!-- View Switcher Tabs -->
+      <nav id="mode-switcher" class="flex items-center bg-slate-950/80 p-1 rounded-xl border border-slate-800/80 w-full sm:w-auto">
+        <button id="tab-wheel" onclick="switchView('wheel')" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 bg-gradient-to-r from-amber-500/20 to-cyan-500/20 text-white border border-amber-400/30 shadow">
+          <span>🎡</span>
+          <span>Fortune Wheel</span>
+        </button>
+        <button id="tab-qr" onclick="switchView('qr')" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 text-slate-400 hover:text-white">
+          <span>📱</span>
+          <span>QR Code &amp; Poster</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="relative z-10 flex-1 w-full max-w-4xl mx-auto px-4 py-4 flex flex-col items-center justify-center">
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: CUSTOMER FORTUNE WHEEL (Triggered on QR Scan)     -->
+    <!-- ========================================================= -->
+    <section id="view-wheel" class="w-full flex flex-col items-center text-center transition-all duration-300">
+      <!-- Hero Headline -->
+      <div class="max-w-lg mx-auto mb-4 sm:mb-6">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold mb-2.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>GUARANTEED REWARD ON EVERY SPIN</span>
+        </div>
+        <h1 class="font-display text-2xl sm:text-4xl font-black tracking-tight brand-gradient-text leading-tight">
+          SPIN YOUR FORTUNE
+        </h1>
+        <p class="text-slate-300 text-xs sm:text-sm mt-1.5 leading-relaxed">
+          Unlock <span class="text-amber-400 font-semibold">5% to 10% OFF</span> your bill or win
+          <span class="text-cyan-400 font-semibold">30 Minutes of Free Gameplay</span> at Urban Aura &amp; Checkpoint!
+        </p>
+      </div>
+
+      <!-- Wheel Stage -->
+      <div class="relative w-full max-w-[340px] sm:max-w-[410px] aspect-square mx-auto my-1 select-none">
+        <!-- Outer Ambient Glow Ring -->
+        <div class="absolute inset-2 rounded-full bg-gradient-to-tr from-amber-500/30 via-violet-500/20 to-cyan-400/30 blur-xl"></div>
+
+        <!-- Top Pointer Marker -->
+        <div id="wheel-pointer" class="absolute -top-3.5 left-1/2 -translate-x-1/2 z-30 drop-shadow-[0_6px_10px_rgba(0,0,0,0.85)]">
+          <svg width="42" height="48" viewBox="0 0 42 48" fill="none">
+            <path d="M21 46L4 14C1.5 9 5.1 2 11 2H31C36.9 2 40.5 9 38 14L21 46Z" fill="url(#pointerGrad)" stroke="#FFFBEB" stroke-width="2.5"/>
+            <circle cx="21" cy="13" r="4.5" fill="#0F172A"/>
+            <defs>
+              <linearGradient id="pointerGrad" x1="21" y1="2" x2="21" y2="46" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FDE68A"/>
+                <stop offset="0.5" stop-color="#F59E0B"/>
+                <stop offset="1" stop-color="#B45309"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+
+        <!-- Responsive Retina Canvas -->
+        <canvas id="fortune-canvas" class="w-full h-full relative z-10 cursor-pointer rounded-full"></canvas>
+
+        <!-- Center Tactile Spin Hub Button -->
+        <button
+          id="spin-button"
+          onclick="triggerSpin()"
+          aria-label="Spin the Fortune Wheel"
+          class="spin-btn-glow absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-b from-slate-800 via-slate-900 to-black border-4 border-amber-400 flex flex-col items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          <span class="font-display font-black text-sm sm:text-base tracking-wider text-amber-300">SPIN</span>
+          <span class="text-[9px] uppercase tracking-widest text-cyan-400 font-bold mt-0.5">TAP ME</span>
+        </button>
+      </div>
+
+      <!-- Sound Toggle & Quick Hint -->
+      <div class="flex items-center justify-center gap-4 mt-4 text-xs text-slate-400">
+        <button id="sound-toggle" onclick="toggleSound()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 hover:border-slate-700 text-slate-300 transition">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label">Sound On</span>
+        </button>
+        <span class="hidden sm:inline text-slate-600">•</span>
+        <span class="text-slate-400">Tap <strong class="text-slate-200">SPIN</strong> or swipe the wheel</span>
+      </div>
+
+      <!-- Active Claimed Voucher Card (Shown after spinning) -->
+      <div id="claimed-banner" class="hidden w-full max-w-md mt-6 glass-panel rounded-2xl p-4 sm:p-5 border border-emerald-400/40 shadow-[0_0_30px_rgba(16,185,129,0.15)] text-left">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[11px] font-bold uppercase tracking-wider mb-1">
+              Official Reception Pass
+            </span>
+            <h3 id="claimed-prize-title" class="font-display text-xl sm:text-2xl font-black text-white">
+              30 MIN FREE GAMEPLAY
+            </h3>
+            <p id="claimed-prize-desc" class="text-xs text-slate-300 mt-0.5">
+              Valid at Checkpoint Gaming Arena &amp; Urban Aura Lounge
+            </p>
+          </div>
+          <div id="claimed-badge-icon" class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl shrink-0">
+            🎮
+          </div>
+        </div>
+
+        <!-- Reception Verification & Screenshot Box -->
+        <div class="mt-4 p-3 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-emerald-400 font-bold flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>Show at Reception</span>
+            </div>
+            <div id="claimed-datetime" class="text-xs sm:text-sm font-semibold text-slate-200 mt-0.5">
+              Dec 16, 2026 • 06:06 PM
+            </div>
+          </div>
+          <button onclick="downloadRewardScreenshot()" class="px-3.5 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-cyan-400 hover:brightness-110 text-slate-950 font-extrabold text-xs transition shadow flex items-center gap-1.5 shrink-0">
+            <span>📸</span>
+            <span>Save Screenshot</span>
+          </button>
+        </div>
+
+        <div class="mt-3 flex items-center justify-between text-[11px] text-slate-400">
+          <span>Take a screenshot &amp; present at reception</span>
+          <button onclick="resetDemoSpin()" class="text-cyan-400 hover:text-cyan-300 underline underline-offset-2">
+            Reset Spin (Staff / Demo)
+          </button>
+        </div>
+      </div>
+
+      <!-- Prize Pool Legend Pills -->
+      <div class="w-full max-w-xl mt-6 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+        <div class="glass-panel rounded-xl p-2.5 flex items-center gap-2 border-amber-500/20">
+          <span class="text-base">🏷️</span>
+          <div class="text-left">
+            <div class="font-bold text-amber-300">5% – 7% OFF</div>
+            <div class="text-[10px] text-slate-400">Instant Bill Discount</div>
+          </div>
+        </div>
+        <div class="glass-panel rounded-xl p-2.5 flex items-center gap-2 border-amber-500/20">
+          <span class="text-base">🔥</span>
+          <div class="text-left">
+            <div class="font-bold text-amber-400">8% – 10% OFF</div>
+            <div class="text-[10px] text-slate-400">VIP Combo Savings</div>
+          </div>
+        </div>
+        <div class="glass-panel rounded-xl p-2.5 flex items-center gap-2 border-cyan-500/30 col-span-2">
+          <span class="text-base">🎮</span>
+          <div class="text-left">
+            <div class="font-bold text-cyan-300">30 MINS FREE GAMEPLAY</div>
+            <div class="text-[10px] text-slate-400">Checkpoint Console / PC Session</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: QR CODE & PRINTABLE TABLE-TENT GENERATOR          -->
+    <!-- ========================================================= -->
+    <section id="view-qr" class="hidden w-full max-w-3xl mx-auto transition-all duration-300">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+
+        <!-- Left Column: QR Code Configuration & Actions -->
+        <div class="md:col-span-6 glass-panel rounded-2xl p-5 sm:p-6 space-y-5">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[11px] font-semibold mb-2">
+              READY TO SCAN &amp; PRINT
+            </span>
+            <h2 class="font-display text-xl sm:text-2xl font-bold text-white">
+              QR Code Studio
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
+              Customers scanning this QR code will land directly on the <strong class="text-amber-300">Urban Aura × Checkpoint</strong> Fortune Wheel to win 5%–10% off or 30 mins free gameplay.
+            </p>
+          </div>
+
+          <!-- Destination URL Input -->
+          <div class="space-y-1.5">
+            <label for="qr-url-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+              QR Destination URL
+            </label>
+            <div class="flex gap-2">
+              <input
+                id="qr-url-input"
+                type="url"
+                placeholder="https://urbanaura-checkpoint.com/#spin"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none text-xs sm:text-sm text-white font-mono"
+              />
+              <button
+                onclick="regenerateQR()"
+                class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold text-xs shrink-0 border border-slate-700 transition"
+              >
+                Update
+              </button>
+            </div>
+            <p id="url-hint" class="text-[11px] text-slate-400 leading-snug">
+              Tip: Host this single HTML file on any web link (Netlify, Vercel, GitHub Pages, or your domain) and paste that URL above before printing!
+            </p>
+          </div>
+
+          <!-- Poster Theme Style -->
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Table-Tent Poster Style
+            </label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button
+                id="theme-dark-btn"
+                onclick="setPosterTheme('dark')"
+                class="p-2.5 rounded-xl border border-amber-400 bg-slate-900 text-left transition"
+              >
+                <div class="text-xs font-bold text-amber-300">Obsidian Neon</div>
+                <div class="text-[10px] text-slate-400">Luxury Lounge &amp; Gaming</div>
+              </button>
+              <button
+                id="theme-light-btn"
+                onclick="setPosterTheme('light')"
+                class="p-2.5 rounded-xl border border-slate-700 bg-slate-900/50 text-left transition"
+              >
+                <div class="text-xs font-bold text-slate-200">Clean Daylight</div>
+                <div class="text-[10px] text-slate-400">High-Contrast Ink Saver</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Download Action Buttons -->
+          <div class="pt-1 space-y-2.5">
+            <button
+              onclick="downloadBrandedPoster()"
+              class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-cyan-400 hover:brightness-110 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+              </svg>
+              <span>Download Printable Table-Tent Poster (PNG)</span>
+            </button>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <button
+                onclick="downloadRawQR()"
+                class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs transition flex items-center justify-center gap-1.5"
+              >
+                <span>⬇️</span>
+                <span>Raw QR Only</span>
+              </button>
+              <button
+                onclick="switchView('wheel')"
+                class="py-2.5 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 font-semibold text-xs transition flex items-center justify-center gap-1.5"
+              >
+                <span>🎡</span>
+                <span>Test Wheel Live</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Live Branded QR Standee Preview -->
+        <div class="md:col-span-6 flex justify-center">
+          <div
+            id="poster-card"
+            class="w-full max-w-[340px] rounded-3xl p-6 bg-gradient-to-b from-slate-900 via-[#0B1120] to-slate-950 border-2 border-amber-400/50 shadow-[0_20px_50px_rgba(0,0,0,0.7)] text-center relative overflow-hidden transition-colors duration-300"
+          >
+            <!-- Decorative Top Accent Bar -->
+            <div class="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-amber-400 via-violet-500 to-cyan-400"></div>
+
+            <div class="mt-1">
+              <div class="font-display font-black text-base tracking-wider text-amber-400">
+                URBAN AURA <span class="text-slate-400">×</span> <span class="text-cyan-400">CHECKPOINT</span>
+              </div>
+              <p id="poster-subtitle" class="text-[11px] uppercase tracking-[0.2em] text-slate-400 mt-1 font-semibold">
+                Scan • Spin • Win Instant Rewards
+              </p>
+            </div>
+
+            <!-- QR Frame -->
+            <div class="my-5 mx-auto w-56 h-56 p-3.5 rounded-2xl bg-white shadow-inner flex items-center justify-center relative">
+              <div id="qrcode-target" class="w-full h-full flex items-center justify-center"></div>
+            </div>
+
+            <!-- Reward Callout Footer on Card -->
+            <div id="poster-footer-box" class="rounded-2xl p-3.5 bg-slate-950/90 border border-slate-800 space-y-1.5">
+              <div class="text-xs font-extrabold tracking-wide text-white">
+                🎁 SPIN THE FORTUNE WHEEL
+              </div>
+              <div class="flex items-center justify-center gap-2 text-[11px] font-bold">
+                <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">5% – 10% OFF</span>
+                <span class="text-slate-500">OR</span>
+                <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300">30 MIN FREE PLAY</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- CELEBRATION WIN MODAL                                     -->
+  <!-- ========================================================= -->
+  <div id="win-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="glass-panel w-full max-w-sm rounded-3xl p-6 border-2 border-amber-400/60 text-center relative shadow-[0_0_60px_rgba(245,158,11,0.3)] transform transition-all scale-95 opacity-0" id="win-modal-card">
+      <div class="w-16 h-16 mx-auto -mt-12 mb-3 rounded-2xl bg-gradient-to-br from-amber-400 to-cyan-400 p-[2px] shadow-xl animate-float">
+        <div class="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center text-3xl" id="modal-emoji">
+          🎉
+        </div>
+      </div>
+
+      <span class="inline-block px-3 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-bold uppercase tracking-widest">
+        Congratulations!
+      </span>
+
+      <h2 id="modal-prize-title" class="font-display text-2xl sm:text-3xl font-black text-white mt-2 leading-tight">
+        10% DISCOUNT
+      </h2>
+
+      <p id="modal-prize-sub" class="text-xs sm:text-sm text-slate-300 mt-1.5">
+        Take a screenshot of this pass and show it at the Urban Aura or Checkpoint reception desk!
+      </p>
+
+      <!-- Reception Pass Verification Pill -->
+      <div class="mt-4 p-3.5 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-1">
+        <div class="text-[10px] uppercase tracking-widest text-emerald-400 font-bold flex items-center justify-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Official Reception Pass</span>
+        </div>
+        <div id="modal-datetime" class="text-sm sm:text-base font-bold text-white tracking-wide">
+          Dec 16, 2026 • 06:06 PM
+        </div>
+        <div class="text-[11px] text-slate-400">
+          Present this screen or saved pass at reception
+        </div>
+      </div>
+
+      <div class="mt-5 flex flex-col gap-2">
+        <button onclick="downloadRewardScreenshot()" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-cyan-500 text-slate-950 font-extrabold text-sm shadow-lg hover:brightness-110 transition flex items-center justify-center gap-2">
+          <span>📸</span>
+          <span>Save Screenshot Pass</span>
+        </button>
+        <button onclick="closeWinModal()" class="w-full py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition">
+          Done (I Took a Screenshot)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="relative z-10 w-full max-w-4xl mx-auto px-4 py-4 text-center text-[11px] text-slate-500">
+    Urban Aura × Checkpoint Official Promotional Wheel • One spin per guest visit
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION JAVASCRIPT                                    -->
+  <!-- ========================================================= -->
+  <script>
+    /**
+     * 1. PRIZE CONFIGURATION
+     * Contains discounts from 5% to 10% and 30 minutes of free gameplay.
+     */
+    const SEGMENTS = [
+      {
+        label: '5% OFF',
+        sublabel: 'AURA / CP',
+        fullTitle: '5% Instant Discount',
+        description: 'Enjoy 5% OFF your total bill at Urban Aura or Checkpoint.',
+        emoji: '🏷️',
+        bg: '#1E293B',
+        accent: '#F59E0B',
+        textColor: '#FDE68A',
+        weight: 18,
+      },
+      {
+        label: '30 MIN FREE',
+        sublabel: 'GAMEPLAY',
+        fullTitle: '30 Mins Free Gameplay',
+        description: 'Redeem 30 minutes of complimentary gaming at Checkpoint!',
+        emoji: '🎮',
+        bg: '#0E7490',
+        accent: '#22D3EE',
+        textColor: '#FFFFFF',
+        weight: 12,
+      },
+      {
+        label: '7% OFF',
+        sublabel: 'COMBO DEAL',
+        fullTitle: '7% Instant Discount',
+        description: 'Enjoy 7% OFF your session or lounge order.',
+        emoji: '✨',
+        bg: '#172033',
+        accent: '#F59E0B',
+        textColor: '#FDE68A',
+        weight: 16,
+      },
+      {
+        label: '6% OFF',
+        sublabel: 'URBAN AURA',
+        fullTitle: '6% Instant Discount',
+        description: 'Enjoy 6% OFF at Urban Aura & Checkpoint.',
+        emoji: '🏷️',
+        bg: '#311042',
+        accent: '#C084FC',
+        textColor: '#F3E8FF',
+        weight: 16,
+      },
+      {
+        label: '10% OFF',
+        sublabel: 'MEGA DEAL',
+        fullTitle: '10% Mega Discount',
+        description: 'Maximum discount unlocked! 10% OFF your entire order.',
+        emoji: '🔥',
+        bg: '#B45309',
+        accent: '#FDE68A',
+        textColor: '#FFFFFF',
+        weight: 10,
+      },
+      {
+        label: '8% OFF',
+        sublabel: 'CHECKPOINT',
+        fullTitle: '8% Instant Discount',
+        description: 'Enjoy 8% OFF your Checkpoint & Urban Aura experience.',
+        emoji: '⚡',
+        bg: '#1E293B',
+        accent: '#38BDF8',
+        textColor: '#E0F2FE',
+        weight: 12,
+      },
+      {
+        label: '30 MIN FREE',
+        sublabel: 'VIP PLAY',
+        fullTitle: '30 Mins Free Gameplay',
+        description: 'Lucky Spin! 30 minutes of free gaming at Checkpoint.',
+        emoji: '🕹️',
+        bg: '#4C1D95',
+        accent: '#A78BFA',
+        textColor: '#FFFFFF',
+        weight: 8,
+      },
+      {
+        label: '9% OFF',
+        sublabel: 'AURA VIP',
+        fullTitle: '9% VIP Discount',
+        description: 'Almost double digits! 9% OFF your bill today.',
+        emoji: '💎',
+        bg: '#172033',
+        accent: '#F59E0B',
+        textColor: '#FDE68A',
+        weight: 8,
+      },
+    ];
+
+    /**
+     * 2. STATE & SYNTHESIZED AUDIO SETUP (Tone.js)
+     */
+    const STORAGE_KEY = 'urban_aura_checkpoint_reward_v1';
+    const canvas = document.getElementById('fortune-canvas');
+    const ctx = canvas.getContext('2d');
+    const spinBtn = document.getElementById('spin-button');
+    const pointerEl = document.getElementById('wheel-pointer');
+
+    let currentRotation = 0;
+    let isSpinning = false;
+    let ledPhase = 0;
+    let lastTickIndex = -1;
+    let soundEnabled = true;
+    let tickSynth = null;
+    let winSynth = null;
+    let qrInstance = null;
+    let posterTheme = 'dark';
+
+    async function initAudio() {
+      if (!soundEnabled) return;
+      try {
+        if (Tone.context.state !== 'running') {
+          await Tone.start();
+        }
+        if (!tickSynth) {
+          tickSynth = new Tone.MembraneSynth({
+            pitchDecay: 0.01,
+            octaves: 3,
+            envelope: { attack: 0.001, decay: 0.06, sustain: 0, release: 0.01 },
+          }).toDestination();
+          tickSynth.volume.value = -10;
+        }
+        if (!winSynth) {
+          winSynth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.02, decay: 0.25, sustain: 0.2, release: 0.8 },
+          }).toDestination();
+          winSynth.volume.value = -6;
+        }
+      } catch (e) {
+        // Fallback silently if browser blocks audio
+      }
+    }
+
+    function playTickSound() {
+      if (!soundEnabled || !tickSynth) return;
+      try {
+        tickSynth.triggerAttackRelease('C5', '32n');
+      } catch (e) {}
+    }
+
+    function playWinFanfare() {
+      if (!soundEnabled || !winSynth) return;
+      try {
+        const now = Tone.now();
+        winSynth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n', now);
+        winSynth.triggerAttackRelease(['D5', 'F#5', 'A5'], '8n', now + 0.14);
+        winSynth.triggerAttackRelease(['E5', 'G#5', 'B5', 'E6'], '2n', now + 0.28);
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+      document.getElementById('sound-label').textContent = soundEnabled ? 'Sound On' : 'Muted';
+      showToast(soundEnabled ? 'Sound effects enabled' : 'Sound muted');
+    }
+
+    /**
+     * 3. RETINA WHEEL RENDERING
+     */
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawWheel();
+    }
+
+    function drawWheel() {
+      const rect = canvas.getBoundingClientRect();
+      const size = rect.width;
+      if (!size) return;
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const outerRadius = size / 2 - 6;
+      const rimWidth = Math.max(14, size * 0.045);
+      const wheelRadius = outerRadius - rimWidth;
+      const numSlices = SEGMENTS.length;
+      const sliceArc = (2 * Math.PI) / numSlices;
+
+      ctx.clearRect(0, 0, size, size);
+
+      // Outer Metallic Bezel
+      const bezelGrad = ctx.createLinearGradient(0, 0, size, size);
+      bezelGrad.addColorStop(0, '#F59E0B');
+      bezelGrad.addColorStop(0.5, '#1E293B');
+      bezelGrad.addColorStop(1, '#06B6D4');
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerRadius, 0, 2 * Math.PI);
+      ctx.fillStyle = bezelGrad;
+      ctx.fill();
+
+      // Inner Dark Bezel Track
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerRadius - 3, 0, 2 * Math.PI);
+      ctx.fillStyle = '#090D16';
+      ctx.fill();
+
+      // Draw Wheel Slices
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(currentRotation);
+
+      for (let i = 0; i < numSlices; i++) {
+        const startAngle = i * sliceArc;
+        const endAngle = startAngle + sliceArc;
+        const seg = SEGMENTS[i];
+
+        // Slice Wedge
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, wheelRadius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = seg.bg;
+        ctx.fill();
+
+        // Subtle Radial Highlight
+        const sliceGrad = ctx.createRadialGradient(0, 0, wheelRadius * 0.15, 0, 0, wheelRadius);
+        sliceGrad.addColorStop(0, 'rgba(255,255,255,0.06)');
+        sliceGrad.addColorStop(1, 'rgba(0,0,0,0.25)');
+        ctx.fillStyle = sliceGrad;
+        ctx.fill();
+
+        // Divider Line
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.stroke();
+
+        // Outer Arc Accent Strip
+        ctx.beginPath();
+        ctx.arc(0, 0, wheelRadius - 4, startAngle + 0.02, endAngle - 0.02);
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = seg.accent;
+        ctx.stroke();
+
+        // Text Rendering
+        ctx.save();
+        ctx.rotate(startAngle + sliceArc / 2);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+
+        const fontSizeMain = Math.max(11, Math.round(wheelRadius * 0.105));
+        const fontSizeSub = Math.max(8, Math.round(wheelRadius * 0.062));
+
+        // Primary Prize Label
+        ctx.font = `900 ${fontSizeMain}px Orbitron, sans-serif`;
+        ctx.fillStyle = seg.textColor;
+        ctx.fillText(seg.label, wheelRadius - 18, -5);
+
+        // Secondary Sublabel
+        ctx.font = `700 ${fontSizeSub}px Inter, sans-serif`;
+        ctx.fillStyle = seg.accent;
+        ctx.fillText(seg.sublabel, wheelRadius - 18, 10);
+
+        ctx.restore();
+      }
+
+      // Metallic Peg Pins at Slice Dividers
+      for (let i = 0; i < numSlices; i++) {
+        const angle = i * sliceArc;
+        const px = Math.cos(angle) * (wheelRadius - 4);
+        const py = Math.sin(angle) * (wheelRadius - 4);
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2, 0, 2 * Math.PI);
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      // Marquee LED Bulbs Around Outer Rim
+      const bulbCount = 24;
+      const bulbRadiusPos = outerRadius - rimWidth / 2;
+      for (let b = 0; b < bulbCount; b++) {
+        const bAngle = (b / bulbCount) * 2 * Math.PI;
+        const bx = cx + Math.cos(bAngle) * bulbRadiusPos;
+        const by = cy + Math.sin(bAngle) * bulbRadiusPos;
+        const isLit = (b + ledPhase) % 2 === 0;
+
+        ctx.beginPath();
+        ctx.arc(bx, by, isLit ? 3.5 : 2.5, 0, 2 * Math.PI);
+        ctx.fillStyle = isLit
+          ? b % 4 === 0
+            ? '#22D3EE'
+            : '#FDE68A'
+          : 'rgba(255,255,255,0.2)';
+        ctx.fill();
+      }
+    }
+
+    // Idle LED Chaser Loop
+    setInterval(() => {
+      if (!isSpinning) {
+        ledPhase = (ledPhase + 1) % 2;
+        drawWheel();
+      }
+    }, 550);
+
+    /**
+     * 4. SPIN MECHANICS & WEIGHTED SELECTION
+     */
+    function pickWeightedSegmentIndex() {
+      const totalWeight = SEGMENTS.reduce((sum, s) => sum + s.weight, 0);
+      let rand = Math.random() * totalWeight;
+      for (let i = 0; i < SEGMENTS.length; i++) {
+        if (rand < SEGMENTS[i].weight) return i;
+        rand -= SEGMENTS[i].weight;
+      }
+      return 0;
+    }
+
+    function triggerSpin() {
+      if (isSpinning) return;
+
+      // Check if user already claimed a reward on this device
+      const existing = getSavedReward();
+      if (existing) {
+        showToast('You already unlocked a reward! Show your pass below.');
+        document.getElementById('claimed-banner').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+
+      initAudio();
+      isSpinning = true;
+      spinBtn.disabled = true;
+
+      const winningIndex = pickWeightedSegmentIndex();
+      const numSlices = SEGMENTS.length;
+      const sliceArc = (2 * Math.PI) / numSlices;
+
+      // Pointer is at Top (1.5 * Math.PI)
+      const pointerAngle = 1.5 * Math.PI;
+      const sliceCenterAngle = winningIndex * sliceArc + sliceArc / 2;
+      const jitter = (Math.random() - 0.5) * (sliceArc * 0.55);
+
+      const baseTarget = pointerAngle - sliceCenterAngle + jitter;
+      const extraSpins = (6 + Math.floor(Math.random() * 3)) * 2 * Math.PI;
+
+      const startRotation = currentRotation;
+      const normalizedCurrent = ((startRotation % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      const normalizedTarget = ((baseTarget % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      let delta = normalizedTarget - normalizedCurrent;
+      if (delta < 0) delta += 2 * Math.PI;
+
+      const finalRotation = startRotation + extraSpins + delta;
+      const duration = 4600;
+      const startTime = performance.now();
+
+      function animateSpin(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+
+        // Quintic ease-out for realistic heavy wheel friction
+        const easeOut = 1 - Math.pow(1 - progress, 4.2);
+        currentRotation = startRotation + (finalRotation - startRotation) * easeOut;
+
+        // Detect slice boundary crossing for pointer tick & sound
+        const normalizedAngle =
+          (((1.5 * Math.PI - currentRotation) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+        const currentSlice = Math.floor(normalizedAngle / sliceArc) % numSlices;
+
+        if (currentSlice !== lastTickIndex) {
+          lastTickIndex = currentSlice;
+          ledPhase = (ledPhase + 1) % 2;
+          playTickSound();
+          pointerEl.classList.remove('pointer-animate');
+          void pointerEl.offsetWidth;
+          pointerEl.classList.add('pointer-animate');
+        }
+
+        drawWheel();
+
+        if (progress < 1) {
+          requestAnimationFrame(animateSpin);
+        } else {
+          isSpinning = false;
+          spinBtn.disabled = false;
+          handleWin(SEGMENTS[winningIndex]);
+        }
+      }
+
+      requestAnimationFrame(animateSpin);
+    }
+
+    // Support Swipe / Drag on Canvas to Spin
+    let touchStartY = 0;
+    canvas.addEventListener('touchstart', (e) => {
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    canvas.addEventListener('touchend', (e) => {
+      const deltaY = Math.abs(e.changedTouches[0].clientY - touchStartY);
+      if (deltaY > 25) {
+        triggerSpin();
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('click', () => triggerSpin());
+
+    /**
+     * 5. REWARD PERSISTENCE, RECEPTION PASS SCREENSHOT & CELEBRATION
+     */
+    function handleWin(segment) {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      const rewardData = {
+        label: segment.label,
+        fullTitle: segment.fullTitle,
+        description: segment.description,
+        emoji: segment.emoji,
+        dateTime: `${dateStr} • ${timeStr}`,
+      };
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(rewardData));
+      } catch (e) {}
+
+      renderClaimedBanner(rewardData);
+      playWinFanfare();
+      launchConfetti();
+      openWinModal(rewardData);
+    }
+
+    function getSavedReward() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function renderClaimedBanner(data) {
+      if (!data) return;
+      document.getElementById('claimed-prize-title').textContent = data.fullTitle;
+      document.getElementById('claimed-prize-desc').textContent = data.description;
+      document.getElementById('claimed-badge-icon').textContent = data.emoji;
+      document.getElementById('claimed-datetime').textContent = data.dateTime || 'Verified Today';
+      document.getElementById('claimed-banner').classList.remove('hidden');
+    }
+
+    function resetDemoSpin() {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {}
+      document.getElementById('claimed-banner').classList.add('hidden');
+      showToast('Spin reset! Ready for next guest.');
+    }
+
+    function openWinModal(data) {
+      document.getElementById('modal-emoji').textContent = data.emoji;
+      document.getElementById('modal-prize-title').textContent = data.fullTitle;
+      document.getElementById('modal-prize-sub').textContent =
+        'Take a screenshot or save this pass to show at the Urban Aura or Checkpoint reception desk!';
+      document.getElementById('modal-datetime').textContent = data.dateTime || 'Verified Today';
+
+      const modal = document.getElementById('win-modal');
+      const card = document.getElementById('win-modal-card');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => {
+        card.classList.remove('scale-95', 'opacity-0');
+        card.classList.add('scale-100', 'opacity-100');
+      }, 20);
+    }
+
+    function closeWinModal() {
+      const modal = document.getElementById('win-modal');
+      const card = document.getElementById('win-modal-card');
+      card.classList.add('scale-95', 'opacity-0');
+      card.classList.remove('scale-100', 'opacity-100');
+      setTimeout(() => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }, 200);
+    }
+
+    function drawRoundedRectPath(context, x, y, width, height, radius) {
+      context.beginPath();
+      context.moveTo(x + radius, y);
+      context.lineTo(x + width - radius, y);
+      context.quadraticCurveTo(x + width, y, x + width, y + radius);
+      context.lineTo(x + width, y + height - radius);
+      context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      context.lineTo(x + radius, y + height);
+      context.quadraticCurveTo(x, y + height, x, y + height - radius);
+      context.lineTo(x, y + radius);
+      context.quadraticCurveTo(x, y, x + radius, y);
+      context.closePath();
+    }
+
+    function downloadRewardScreenshot() {
+      const data = getSavedReward();
+      if (!data) {
+        showToast('Spin the wheel first to unlock a reward pass!');
+        return;
+      }
+
+      // Generate a high-resolution Reception Reward Pass PNG
+      const passCanvas = document.createElement('canvas');
+      passCanvas.width = 900;
+      passCanvas.height = 1120;
+      const pCtx = passCanvas.getContext('2d');
+
+      // Dark Obsidian Background
+      const bgGrad = pCtx.createLinearGradient(0, 0, 0, 1120);
+      bgGrad.addColorStop(0, '#0F172A');
+      bgGrad.addColorStop(0.5, '#070B14');
+      bgGrad.addColorStop(1, '#020617');
+      pCtx.fillStyle = bgGrad;
+      pCtx.fillRect(0, 0, 900, 1120);
+
+      // Top Gradient Bar
+      const topGrad = pCtx.createLinearGradient(0, 0, 900, 0);
+      topGrad.addColorStop(0, '#F59E0B');
+      topGrad.addColorStop(0.5, '#8B5CF6');
+      topGrad.addColorStop(1, '#06B6D4');
+      pCtx.fillStyle = topGrad;
+      pCtx.fillRect(0, 0, 900, 22);
+
+      // Outer Gold Border
+      pCtx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+      pCtx.lineWidth = 6;
+      pCtx.strokeRect(28, 28, 844, 1064);
+
+      pCtx.textAlign = 'center';
+
+      // Brand Header
+      pCtx.font = '900 44px Orbitron, sans-serif';
+      pCtx.fillStyle = '#FBBF24';
+      pCtx.fillText('URBAN AURA  ×  CHECKPOINT', 450, 130);
+
+      // Official Pass Pill
+      pCtx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+      drawRoundedRectPath(pCtx, 230, 175, 440, 56, 28);
+      pCtx.fill();
+
+      pCtx.font = '800 22px Inter, sans-serif';
+      pCtx.fillStyle = '#34D399';
+      pCtx.fillText('✓  OFFICIAL RECEPTION REWARD PASS', 450, 211);
+
+      // Center Reward Card Box
+      pCtx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      drawRoundedRectPath(pCtx, 80, 285, 740, 440, 36);
+      pCtx.fill();
+      pCtx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
+      pCtx.lineWidth = 4;
+      pCtx.stroke();
+
+      // Reward Emoji
+      pCtx.font = '96px sans-serif';
+      pCtx.fillText(data.emoji || '🎉', 450, 415);
+
+      // Reward Title
+      pCtx.font = '900 56px Orbitron, sans-serif';
+      pCtx.fillStyle = '#FFFFFF';
+      pCtx.fillText(data.fullTitle.toUpperCase(), 450, 515);
+
+      // Reward Description
+      pCtx.font = '500 26px Inter, sans-serif';
+      pCtx.fillStyle = '#CBD5E1';
+      pCtx.fillText(data.description, 450, 580);
+
+      // Timestamp Pill inside Card
+      pCtx.fillStyle = '#020617';
+      drawRoundedRectPath(pCtx, 170, 625, 560, 64, 18);
+      pCtx.fill();
+
+      pCtx.font = '700 24px Inter, sans-serif';
+      pCtx.fillStyle = '#FCD34D';
+      pCtx.fillText(`UNLOCKED: ${data.dateTime}`, 450, 666);
+
+      // Reception Instruction Footer
+      pCtx.font = '800 28px Inter, sans-serif';
+      pCtx.fillStyle = '#38BDF8';
+      pCtx.fillText('SHOW THIS SCREENSHOT AT RECEPTION', 450, 845);
+
+      pCtx.font = '500 22px Inter, sans-serif';
+      pCtx.fillStyle = '#94A3B8';
+      pCtx.fillText('Present this pass to our reception team to claim your reward.', 450, 895);
+      pCtx.fillText('Valid for one-time redemption on the date shown above.', 450, 932);
+
+      // Trigger PNG Download
+      const link = document.createElement('a');
+      link.download = 'UrbanAura-Checkpoint-Reception-Pass.png';
+      link.href = passCanvas.toDataURL('image/png');
+      link.click();
+      showToast('Screenshot pass saved! Show it at reception.');
+    }
+
+    /**
+     * 6. CONFETTI PARTICLE SYSTEM
+     */
+    function launchConfetti() {
+      const cCanvas = document.getElementById('confetti-canvas');
+      const cCtx = cCanvas.getContext('2d');
+      cCanvas.width = window.innerWidth;
+      cCanvas.height = window.innerHeight;
+
+      const colors = ['#F59E0B', '#FDE68A', '#06B6D4', '#22D3EE', '#A855F7', '#10B981'];
+      const particles = Array.from({ length: 95 }, () => ({
+        x: cCanvas.width / 2 + (Math.random() - 0.5) * 120,
+        y: cCanvas.height * 0.42,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -Math.random() * 14 - 4,
+        size: Math.random() * 7 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * 360,
+        vRot: (Math.random() - 0.5) * 12,
+      }));
+
+      let frame = 0;
+      function updateConfetti() {
+        cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+        particles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.35;
+          p.vx *= 0.99;
+          p.rot += p.vRot;
+
+          cCtx.save();
+          cCtx.translate(p.x, p.y);
+          cCtx.rotate((p.rot * Math.PI) / 180);
+          cCtx.fillStyle = p.color;
+          cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          cCtx.restore();
+        });
+
+        frame++;
+        if (frame < 130) {
+          requestAnimationFrame(updateConfetti);
+        } else {
+          cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+        }
+      }
+      requestAnimationFrame(updateConfetti);
+    }
+
+    /**
+     * 7. QR CODE GENERATOR & PRINTABLE POSTER EXPORT
+     */
+    function getDefaultTargetUrl() {
+      const href = window.location.href.split('#')[0];
+      if (href.startsWith('http://') || href.startsWith('https://')) {
+        return `${href}#spin`;
+      }
+      return 'https://urbanaura-checkpoint.club/#spin';
+    }
+
+    function initQR() {
+      const input = document.getElementById('qr-url-input');
+      input.value = getDefaultTargetUrl();
+      regenerateQR(true);
+    }
+
+    function regenerateQR(silent = false) {
+      const input = document.getElementById('qr-url-input');
+      const url = input.value.trim() || getDefaultTargetUrl();
+      const targetEl = document.getElementById('qrcode-target');
+      targetEl.innerHTML = '';
+
+      qrInstance = new QRCode(targetEl, {
+        text: url,
+        width: 210,
+        height: 210,
+        colorDark: '#070B14',
+        colorLight: '#FFFFFF',
+        correctLevel: QRCode.CorrectLevel.H,
+      });
+
+      if (!silent) {
+        showToast('QR Code updated!');
+      }
+    }
+
+    function setPosterTheme(theme) {
+      posterTheme = theme;
+      const card = document.getElementById('poster-card');
+      const subtitle = document.getElementById('poster-subtitle');
+      const footerBox = document.getElementById('poster-footer-box');
+      const darkBtn = document.getElementById('theme-dark-btn');
+      const lightBtn = document.getElementById('theme-light-btn');
+
+      if (theme === 'dark') {
+        card.className =
+          'w-full max-w-[340px] rounded-3xl p-6 bg-gradient-to-b from-slate-900 via-[#0B1120] to-slate-950 border-2 border-amber-400/50 shadow-[0_20px_50px_rgba(0,0,0,0.7)] text-center relative overflow-hidden transition-colors duration-300';
+        subtitle.className = 'text-[11px] uppercase tracking-[0.2em] text-slate-400 mt-1 font-semibold';
+        footerBox.className = 'rounded-2xl p-3.5 bg-slate-950/90 border border-slate-800 space-y-1.5';
+        footerBox.querySelector('div').className = 'text-xs font-extrabold tracking-wide text-white';
+
+        darkBtn.className = 'p-2.5 rounded-xl border border-amber-400 bg-slate-900 text-left transition';
+        lightBtn.className = 'p-2.5 rounded-xl border border-slate-700 bg-slate-900/50 text-left transition';
+      } else {
+        card.className =
+          'w-full max-w-[340px] rounded-3xl p-6 bg-white border-2 border-slate-300 shadow-[0_20px_50px_rgba(0,0,0,0.5)] text-center relative overflow-hidden transition-colors duration-300';
+        subtitle.className = 'text-[11px] uppercase tracking-[0.2em] text-slate-600 mt-1 font-bold';
+        footerBox.className = 'rounded-2xl p-3.5 bg-slate-100 border border-slate-200 space-y-1.5';
+        footerBox.querySelector('div').className = 'text-xs font-extrabold tracking-wide text-slate-900';
+
+        lightBtn.className = 'p-2.5 rounded-xl border border-amber-500 bg-slate-900 text-left transition';
+        darkBtn.className = 'p-2.5 rounded-xl border border-slate-700 bg-slate-900/50 text-left transition';
+      }
+    }
+
+    function downloadRawQR() {
+      const qrCanvas = document.querySelector('#qrcode-target canvas');
+      if (!qrCanvas) {
+        showToast('Generating QR code, try again...');
+        return;
+      }
+      const link = document.createElement('a');
+      link.download = 'UrbanAura-Checkpoint-QR.png';
+      link.href = qrCanvas.toDataURL('image/png');
+      link.click();
+      showToast('Raw QR Code downloaded!');
+    }
+
+    function downloadBrandedPoster() {
+      const qrCanvas = document.querySelector('#qrcode-target canvas');
+      if (!qrCanvas) {
+        showToast('Please wait a moment for QR generation');
+        return;
+      }
+
+      // Render a crisp 900x1260 print-ready poster onto an offscreen canvas
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = 900;
+      exportCanvas.height = 1260;
+      const eCtx = exportCanvas.getContext('2d');
+
+      const isDark = posterTheme === 'dark';
+
+      // Background
+      if (isDark) {
+        const bgGrad = eCtx.createLinearGradient(0, 0, 0, 1260);
+        bgGrad.addColorStop(0, '#0F172A');
+        bgGrad.addColorStop(0.5, '#070B14');
+        bgGrad.addColorStop(1, '#020617');
+        eCtx.fillStyle = bgGrad;
+      } else {
+        eCtx.fillStyle = '#FFFFFF';
+      }
+      eCtx.fillRect(0, 0, 900, 1260);
+
+      // Top Gradient Accent Stripe
+      const topGrad = eCtx.createLinearGradient(0, 0, 900, 0);
+      topGrad.addColorStop(0, '#F59E0B');
+      topGrad.addColorStop(0.5, '#8B5CF6');
+      topGrad.addColorStop(1, '#06B6D4');
+      eCtx.fillStyle = topGrad;
+      eCtx.fillRect(0, 0, 900, 22);
+
+      // Border Frame
+      eCtx.strokeStyle = isDark ? 'rgba(245, 158, 11, 0.45)' : '#CBD5E1';
+      eCtx.lineWidth = 6;
+      eCtx.strokeRect(24, 24, 852, 1212);
+
+      // Header Brand Title
+      eCtx.textAlign = 'center';
+      eCtx.font = '900 46px Orbitron, sans-serif';
+      eCtx.fillStyle = isDark ? '#FBBF24' : '#D97706';
+      eCtx.fillText('URBAN AURA  ×  CHECKPOINT', 450, 130);
+
+      // Subheadline
+      eCtx.font = '700 24px Inter, sans-serif';
+      eCtx.fillStyle = isDark ? '#94A3B8' : '#475569';
+      eCtx.fillText('SCAN  •  SPIN  •  WIN INSTANT REWARDS', 450, 182);
+
+      // White QR Card Container
+      const qrBoxSize = 540;
+      const qrBoxX = (900 - qrBoxSize) / 2;
+      const qrBoxY = 245;
+
+      eCtx.fillStyle = '#FFFFFF';
+      drawRoundedRectPath(eCtx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 36);
+      eCtx.fill();
+
+      if (!isDark) {
+        eCtx.strokeStyle = '#E2E8F0';
+        eCtx.lineWidth = 4;
+        eCtx.stroke();
+      }
+
+      // Draw crisp QR Code inside box
+      const qrInnerSize = 460;
+      eCtx.drawImage(
+        qrCanvas,
+        qrBoxX + (qrBoxSize - qrInnerSize) / 2,
+        qrBoxY + (qrBoxSize - qrInnerSize) / 2,
+        qrInnerSize,
+        qrInnerSize
+      );
+
+      // Callout Title
+      eCtx.font = '900 42px Orbitron, sans-serif';
+      eCtx.fillStyle = isDark ? '#FFFFFF' : '#0F172A';
+      eCtx.fillText('SPIN THE FORTUNE WHEEL', 450, 885);
+
+      // Left Pill: 5% - 10% OFF
+      eCtx.fillStyle = isDark ? 'rgba(245, 158, 11, 0.2)' : '#FEF3C7';
+      drawRoundedRectPath(eCtx, 115, 935, 310, 82, 20);
+      eCtx.fill();
+
+      eCtx.font = '800 30px Inter, sans-serif';
+      eCtx.fillStyle = isDark ? '#FCD34D' : '#B45309';
+      eCtx.fillText('5% – 10% OFF', 270, 986);
+
+      // Right Pill: 30 MIN FREE PLAY
+      eCtx.fillStyle = isDark ? 'rgba(6, 182, 212, 0.2)' : '#CFFAFE';
+      drawRoundedRectPath(eCtx, 475, 935, 310, 82, 20);
+      eCtx.fill();
+
+      eCtx.fillStyle = isDark ? '#67E8F9' : '#0E7490';
+      eCtx.fillText('30 MIN FREE PLAY', 630, 986);
+
+      // Footer Instructions
+      eCtx.font = '500 22px Inter, sans-serif';
+      eCtx.fillStyle = isDark ? '#94A3B8' : '#475569';
+      eCtx.fillText('Point your phone camera at the QR code above to spin', 450, 1105);
+      eCtx.fillText('and show your winning pass at reception!', 450, 1140);
+
+      // Trigger Download
+      const link = document.createElement('a');
+      link.download = 'UrbanAura-Checkpoint-QR-Poster.png';
+      link.href = exportCanvas.toDataURL('image/png');
+      link.click();
+      showToast('Print-ready QR Poster downloaded!');
+    }
+
+    /**
+     * 8. VIEW NAVIGATION & TOAST UTILITY
+     */
+    function switchView(view) {
+      const wheelView = document.getElementById('view-wheel');
+      const qrView = document.getElementById('view-qr');
+      const tabWheel = document.getElementById('tab-wheel');
+      const tabQr = document.getElementById('tab-qr');
+
+      const activeClasses =
+        'flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 bg-gradient-to-r from-amber-500/20 to-cyan-500/20 text-white border border-amber-400/30 shadow';
+      const inactiveClasses =
+        'flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 text-slate-400 hover:text-white';
+
+      if (view === 'wheel') {
+        wheelView.classList.remove('hidden');
+        qrView.classList.add('hidden');
+        tabWheel.className = activeClasses;
+        tabQr.className = inactiveClasses;
+        resizeCanvas();
+      } else {
+        qrView.classList.remove('hidden');
+        wheelView.classList.add('hidden');
+        tabQr.className = activeClasses;
+        tabWheel.className = inactiveClasses;
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-[-12px]');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-[-12px]');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2800);
+    }
+
+    /**
+     * 9. INITIALIZATION ON WINDOW LOAD
+     */
+    window.addEventListener('resize', resizeCanvas);
+
+    window.onload = function () {
+      resizeCanvas();
+      initQR();
+
+      // Restore previously won reward pass if guest already spun
+      const saved = getSavedReward();
+      if (saved) {
+        renderClaimedBanner(saved);
+      }
+
+      // If opened via QR code scan (#spin), ensure Fortune Wheel is active
+      if (window.location.hash === '#spin') {
+        switchView('wheel');
+      }
+    };
+  </script>
+</body>
+</html>
